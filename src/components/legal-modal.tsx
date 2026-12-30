@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 interface LegalModalProps {
   open: boolean;
@@ -13,7 +13,8 @@ interface LegalModalProps {
 export default function LegalModal({ open, onClose, title, wide, sizeClassName, children }: LegalModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  // Before the browser paints: otherwise the page without the dialog flashes for a moment
+  useLayoutEffect(() => {
     const el = dialogRef.current;
     if (!el) return;
     if (open && !el.open) el.showModal();

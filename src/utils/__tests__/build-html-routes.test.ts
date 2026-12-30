@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   ROUTES,
   BASE,
@@ -212,7 +212,8 @@ describe("generateHtml", () => {
 
 describe("page addresses", () => {
   const routes = [...ROUTES, ...loadPlaceRoutes("public/data")];
-  const [home, ...addresses] = [...buildSitemapXml(routes).matchAll(/<loc>(.+)<\/loc>/g)].map((m) => m[1]);
+  const sitemap = buildSitemapXml(routes);
+  const [home, ...addresses] = [...sitemap.matchAll(/<loc>(.+)<\/loc>/g)].map((m) => m[1]);
 
   it("each page's HTML names exactly its sitemap address, ending with a slash", () => {
     expect(home).toBe(`${ORIGIN}${BASE}/`);
@@ -230,6 +231,26 @@ describe("page addresses", () => {
     const usedByApp = (["county", "city"] as const).flatMap((type) => PLACE_NAMES[type].map((name) => ORIGIN + detailUrl(type, name)));
     expect(addresses.slice(ROUTES.length).sort()).toEqual(usedByApp.sort());
   });
+
+  it("the sitemap dates every address, and never in the future", () => {
+    const dates = [...sitemap.matchAll(/<\/loc>\s*<lastmod>(.+)<\/lastmod>/g)].map((m) => m[1]);
+    expect(dates).toHaveLength(routes.length + 1);
+    expect(routes.slice(ROUTES.length).every((route) => route.changed)).toBe(true); // places have their own date
+    const tomorrow = Date.now() + 24 * 60 * 60 * 1000; // in many time zones the day starts before it does in UTC
+    for (const date of new Set(dates)) {
+      expect(new Date(date).toISOString().slice(0, 10)).toBe(date);
+      expect(Date.parse(date)).toBeLessThan(tomorrow);
+    }
+  });
+
+  it("the dates in the sitemap do not move with the build", async () => {
+    vi.useFakeTimers({ now: Date.parse("2031-05-05"), toFake: ["Date"] });
+    vi.resetModules();
+    const later = await import("../../../scripts/build-html-routes.mjs");
+    expect(later.buildSitemapXml([...later.ROUTES, ...later.loadPlaceRoutes("public/data")])).toBe(sitemap);
+  });
+
+  afterEach(() => { vi.useRealTimers(); });
 });
 
 // ── replaceTag ───────────────────────────────────────────────────────
@@ -278,6 +299,12 @@ describe("buildSitemapXml", () => {
     const xml = buildSitemapXml(testRoutes);
     expect(xml).toContain("<changefreq>yearly</changefreq>");
     expect(xml).toContain("<changefreq>monthly</changefreq>");
+  });
+
+  it("uses a route's own date where it has one", () => {
+    const xml = buildSitemapXml([{ ...testRoutes[0], changed: "2001-02-03" }, testRoutes[1]]);
+    expect(xml).toMatch(/housing\/<\/loc>\s*<lastmod>2001-02-03</);
+    expect(xml.match(/2001-02-03/g)).toHaveLength(1);
   });
 
   it("includes correct priority per route", () => {

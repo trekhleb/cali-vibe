@@ -1,5 +1,5 @@
 /**
- * The one place that decides what a CaliVibe page address looks like.
+ * The one place that decides what a CaliVibe page address looks like, and where a place's AI summary lies.
  * Shared by the app and by the post-build script (scripts/build-html-routes.mjs).
  *
  * Addresses end with a slash: GitHub Pages serves {path}/index.html at "{path}/"
@@ -35,4 +35,20 @@ export function nameToSlug(name) {
  */
 export function detailPath(type, name) {
   return `${type}/${nameToSlug(name)}`;
+}
+
+/**
+ * Which set of AI summaries the site shows (public/data/descriptions/{version}/).
+ * They are in the HTML of the county/city pages: after a switch, update PLACE_PAGES_CHANGED in scripts/build-html-routes.mjs.
+ */
+const DESCRIPTIONS_VERSION = "v1-opus";
+
+/**
+ * Where the AI summary of a county/city lies inside the data folder.
+ * @param {"county" | "city"} type
+ * @param {string} name e.g. "St. Helena"
+ * @returns {string} e.g. "descriptions/v1-opus/city/st-helena.json"
+ */
+export function summaryPath(type, name) {
+  return `descriptions/${DESCRIPTIONS_VERSION}/${detailPath(type, name)}.json`;
 }

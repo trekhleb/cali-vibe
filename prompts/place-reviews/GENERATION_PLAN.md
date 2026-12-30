@@ -94,7 +94,7 @@ A single constant controls which version the app loads:
 const DESCRIPTIONS_VERSION = "v1-opus";
 // fetch URL: `${BASE_URL}data/descriptions/${DESCRIPTIONS_VERSION}/city/${slug}.json`
 ```
-Change one line to switch all descriptions. The modal fetches per-place JSON on demand using `fetchJsonCached`.
+Change one line (in `src/utils/page-path.mjs`) to switch all descriptions. They are also in the HTML of the county/city pages, so update `PLACE_PAGES_CHANGED` in `scripts/build-html-routes.mjs` too. The modal fetches per-place JSON on demand using `fetchJsonCached`.
 
 ## Generation Script
 

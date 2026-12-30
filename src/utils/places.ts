@@ -29,8 +29,18 @@ export function countyOfCity(city: string): string | null {
   return countyByCity.get(city) ?? null;
 }
 
-interface PlaceFeature {
-  properties: { name: string };
+/** The files with the numbers and map positions of all places of a type */
+export const PLACE_DATA_URLS: Record<PlaceType, string> = {
+  county: `${import.meta.env.BASE_URL}data/california-county-labels.geojson`,
+  city: `${import.meta.env.BASE_URL}data/california-city-labels.geojson`,
+};
+
+/** How many cities a city page links to */
+export const NEAREST_CITIES_COUNT = 10;
+
+/** A county or city in these files */
+export interface PlaceFeature<Numbers = unknown> {
+  properties: { name: string } & Numbers;
   geometry: { coordinates: number[] };
 }
 

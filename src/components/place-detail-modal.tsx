@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import AiSummary from "@/components/ai-summary";
 import LegalModal from "@/components/legal-modal";
-import { LuChevronDown, LuChevronRight, LuExternalLink, LuColumns3, LuSearch, LuThermometer, LuSun, LuUsers, LuSiren, LuHouse, LuGraduationCap, LuTrendingDown, LuCalendarDays, LuSchool, LuMapPin, LuLandmark, LuSparkles } from "react-icons/lu";
+import { LuChevronDown, LuChevronRight, LuColumns3, LuSearch, LuThermometer, LuSun, LuUsers, LuSiren, LuHouse, LuGraduationCap, LuTrendingDown, LuCalendarDays, LuSchool, LuMapPin, LuLandmark, LuSparkles } from "react-icons/lu";
 import HeartButton from "@/components/heart-button";
 import PlaceMiniMap from "@/components/place-mini-map";
 import PlaceLinks from "@/components/place-links";
+import PlaceTitle from "@/components/place-title";
 import { IoManOutline } from "react-icons/io5";
 import { usePlaceSwitch } from "@/hooks/use-place-switch";
 import { fetchJsonCached } from "@/utils/fetch-json";
+import { fmtDec1, fmtInt, fmtPct, fmtSunHrs, fmtUsd } from "@/utils/format-number";
+import { summaryPath } from "@/utils/page-path.mjs";
 import type { PlaceType } from "@/utils/place-slugs";
-import { nameToSlug } from "@/utils/place-slugs";
-import { nearestPlaces, PLACE_NAMES } from "@/utils/places";
+import { NEAREST_CITIES_COUNT, nearestPlaces, PLACE_DATA_URLS, PLACE_NAMES } from "@/utils/places";
 
 // --- Metric definitions (shared with compare-modal) ---
 
@@ -27,12 +30,6 @@ interface CategoryDef {
   icon: ReactNode;
   metrics: MetricDef[];
 }
-
-const fmtInt = (v: number) => Math.round(v).toLocaleString("en-US");
-const fmtPct = (v: number) => `${v.toFixed(1)}%`;
-const fmtDec1 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmtUsd = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
-const fmtSunHrs = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
 const ANNUAL = 12;
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"];
@@ -135,15 +132,6 @@ const DEMOGRAPHIC_CATEGORIES: CategoryDef[] = [
 
 // --- Helpers ---
 
-const DESCRIPTIONS_VERSION = "v1-opus";
-
-const NEAREST_CITIES_COUNT = 10;
-
-const DATA_URLS: Record<PlaceType, string> = {
-  county: `${import.meta.env.BASE_URL}data/california-county-labels.geojson`,
-  city: `${import.meta.env.BASE_URL}data/california-city-labels.geojson`,
-};
-
 interface PlaceDescriptions {
   [key: string]: string | undefined;
   summary?: string;
@@ -212,9 +200,6 @@ interface TabTheme {
   inactiveHoverBg: string;
   bodyBg: string;
   bodyBorder: string;
-  tagBg: string;
-  tagBorder: string;
-  tagText: string;
 }
 
 const TAB_THEMES: Record<DetailTab, TabTheme> = {
@@ -226,9 +211,6 @@ const TAB_THEMES: Record<DetailTab, TabTheme> = {
     inactiveHoverBg: "hover:bg-violet-50/50",
     bodyBg: "bg-violet-50",
     bodyBorder: "border-violet-200",
-    tagBg: "bg-violet-100/60",
-    tagBorder: "border-violet-200",
-    tagText: "text-violet-400",
   },
 };
 
@@ -273,9 +255,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
     let cancelled = false; // another place was opened before the answer arrived
     setDescLoading(true);
     setDescError(null);
-    const slug = nameToSlug(placeName);
-    const url = `${import.meta.env.BASE_URL}data/descriptions/${DESCRIPTIONS_VERSION}/${placeType}/${slug}.json`;
-    fetchJsonCached(url)
+    fetchJsonCached(`${import.meta.env.BASE_URL}data/${summaryPath(placeType, placeName)}`)
       .then((data) => { if (!cancelled) setDescriptions(data as PlaceDescriptions); })
       .catch(() => { if (!cancelled) setDescError("No AI summary available yet"); })
       .finally(() => { if (!cancelled) setDescLoading(false); });
@@ -294,7 +274,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
 
   // Download the numbers while the visitor is searching, so that the chosen place opens at once
   useEffect(() => {
-    if (open) fetchJsonCached(DATA_URLS[searchType]).catch(() => { });
+    if (open) fetchJsonCached(PLACE_DATA_URLS[searchType]).catch(() => { });
   }, [open, searchType]);
 
   const lowerQuery = searchQuery.toLowerCase().trim();
@@ -335,7 +315,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
     let cancelled = false; // another place was opened before the data arrived
     setLoading(true);
     setError(null);
-    fetchJsonCached(DATA_URLS[placeType])
+    fetchJsonCached(PLACE_DATA_URLS[placeType])
       .then((geo: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
         if (cancelled) return;
         const features = geo.features.map((f: { properties: Record<string, unknown> }) => f.properties);
@@ -460,6 +440,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
       onClose={onClose}
       title={placeType === "county" ? "CaliVibe: County Review" : "CaliVibe: City Review"}
       wide
+      // place-preview.tsx draws the same frame until the app starts: change both
       sizeClassName="!max-w-4xl !h-[90dvh] !w-[95vw] md:!w-[90vw]"
     >
       {/* Place switcher */}
@@ -533,12 +514,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
             {/* Title + Actions + Description */}
             <div className="px-4 pt-4 pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2 mb-4">
-                <h2 className="flex items-center gap-2 text-xl text-gray-900 min-w-0">
-                  {placeType === "county"
-                    ? <LuLandmark className="h-5 w-5 text-black flex-shrink-0" />
-                    : <LuMapPin className="h-5 w-5 text-black flex-shrink-0" />}
-                  <span className="truncate"><span className="font-bold">{displayName}</span><span className="text-gray-400 font-normal">, California</span></span>
-                </h2>
+                <PlaceTitle placeType={placeType} placeName={placeName} />
                 <div className="flex items-center gap-3 ml-auto flex-shrink-0">
                   {onCompare && (
                     <button
@@ -597,12 +573,7 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
                           <div className="px-4 py-4 text-sm text-gray-600">
                             {descLoading && <p className="text-gray-400 animate-pulse">Loading summary...</p>}
                             {!descLoading && descError && <p className="text-gray-400 italic">{descError}</p>}
-                            {!descLoading && !descError && descriptions?.[tab.id] && (
-                              <>
-                                <span className={`inline-block mb-2 rounded border ${theme.tagBorder} ${theme.tagBg} px-1.5 py-0.5 text-[8px] font-medium ${theme.tagText} uppercase tracking-wide`}>AI-Generated Summary Based on Actual Location Metrics. Does not represent the views of local residents. For entertainment purposes only — not housing or relocation advice. <a href="https://github.com/trekhleb/cali-vibe/issues/new" target="_blank" className="underline"><LuExternalLink className="inline align-text-bottom" /> Report inaccuracy</a></span>
-                                <p>{descriptions[tab.id]}</p>
-                              </>
-                            )}
+                            {!descLoading && !descError && descriptions?.[tab.id] && <AiSummary text={descriptions[tab.id]!} />}
                           </div>
                         </div>
                       ))}

@@ -4,12 +4,7 @@ import PlaceAnchor from "@/components/place-anchor";
 import { LuSearch, LuChevronRight, LuLandmark, LuMapPin } from "react-icons/lu";
 import { fetchJsonCached } from "@/utils/fetch-json";
 import type { PlaceType } from "@/utils/place-slugs";
-import { PLACE_NAMES } from "@/utils/places";
-
-const DATA_URLS: Record<PlaceType, string> = {
-  county: `${import.meta.env.BASE_URL}data/california-county-labels.geojson`,
-  city: `${import.meta.env.BASE_URL}data/california-city-labels.geojson`,
-};
+import { PLACE_DATA_URLS, PLACE_NAMES } from "@/utils/places";
 
 export interface PlaceBrowseModalProps {
   open: boolean;
@@ -33,7 +28,7 @@ export default function PlaceBrowseModal({
 
   // Download the numbers while the visitor is choosing, so that the place opens at once
   useEffect(() => {
-    if (open) fetchJsonCached(DATA_URLS[browseType]).catch(() => { });
+    if (open) fetchJsonCached(PLACE_DATA_URLS[browseType]).catch(() => { });
   }, [open, browseType]);
 
   // Each list starts at its top

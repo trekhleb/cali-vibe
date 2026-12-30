@@ -12,6 +12,8 @@ The app currently uses query parameters for all state (`?schools=1&temp=0`). Mig
 - Post-build script generates a directory per route, each with its own `index.html`
 - Each `index.html` has unique `<title>`, `<meta description>`, OG tags
 - All load the same JS bundle — React reads `window.location.pathname` to determine active layer
+- County/city pages also carry their own text inside `#root` (key numbers, AI summary, links), rendered at build time from `src/components/place-preview.tsx`. The app replaces it when it starts
+- `<lastmod>` in the sitemap comes from two dates in `scripts/build-html-routes.mjs`: one for the map pages, one for the county/city pages. Change them by hand when the text, links or addresses of those pages really change, never to the build date
 - No framework migration, no headless browser, no server needed
 - Stays compatible with GitHub Pages static hosting
 

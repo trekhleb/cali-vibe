@@ -4,6 +4,7 @@ import { LuChevronDown, LuX, LuSearch, LuPlus, LuUsers, LuSiren, LuHouse, LuGrad
 import { detailUrl } from "@/utils/place-slugs";
 import { IoManOutline } from "react-icons/io5";
 import { fetchJsonCached } from "@/utils/fetch-json";
+import { fmtDec1, fmtInt, fmtPct, fmtSunHrs, fmtUsd } from "@/utils/format-number";
 
 // --- Public types ---
 
@@ -26,12 +27,6 @@ interface CategoryDef {
   icon: ReactNode;
   metrics: MetricDef[];
 }
-
-const fmtInt = (v: number) => Math.round(v).toLocaleString("en-US");
-const fmtPct = (v: number) => `${v.toFixed(1)}%`;
-const fmtDec1 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fmtUsd = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
-const fmtSunHrs = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
 
 const ANNUAL = 12;
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"];
