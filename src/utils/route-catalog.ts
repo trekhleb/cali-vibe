@@ -1,12 +1,12 @@
 /**
  * Route catalog: single source of truth for mapping URL path slugs ↔ state params.
  *
- * URL structure: /cali-vibe/{layer}[/{metric}][+{layer}[/{metric}]...]
+ * URL structure: /cali-vibe/{layer}[/{metric}][+{layer}[/{metric}]...]/ (reading also accepts it without the final slash)
  * Examples:
- *   /cali-vibe/housing           → housing layer, default metric
- *   /cali-vibe/housing/rent      → housing layer, rent metric
- *   /cali-vibe/housing+crime     → housing + crime layers
- *   /cali-vibe/schools/math+temperature/low → schools (math) + temperature (low)
+ *   /cali-vibe/housing/          → housing layer, default metric
+ *   /cali-vibe/housing/rent/     → housing layer, rent metric
+ *   /cali-vibe/housing+crime/    → housing + crime layers
+ *   /cali-vibe/schools/math+temperature/low/ → schools (math) + temperature (low)
  */
 
 export interface LayerDef {
@@ -42,8 +42,8 @@ export const LAYERS: LayerDef[] = [
   { slug: "school-points", paramKey: "schPts", priority: 15, metricKey: "spcolor", defaultMetric: "rating", metricSlugs: { ela: "ela", math: "math" } },
   { slug: "race", paramKey: "race", priority: 16, metricKey: "rmetric", defaultMetric: "hispanic", metricSlugs: { white: "white", asian: "asian", black: "black", other: "other" } },
   { slug: "city-race", paramKey: "cityRace", priority: 17, metricKey: "crmetric", defaultMetric: "hispanic", metricSlugs: { white: "white", asian: "asian", black: "black", other: "other" } },
-  { slug: "age", paramKey: "age", priority: 18, metricKey: "ametric", defaultMetric: "medianAge", metricSlugs: { under18: "under18", age18to34: "18-34", age35to64: "35-64", age65plus: "65plus" } },
-  { slug: "city-age", paramKey: "cityAge", priority: 19, metricKey: "cametric", defaultMetric: "medianAge", metricSlugs: { under18: "under18", age18to34: "18-34", age35to64: "35-64", age65plus: "65plus" } },
+  { slug: "age", paramKey: "age", priority: 18, metricKey: "ametric", defaultMetric: "medianAge", metricSlugs: { under18: "under18", age18_34: "18-34", age35_64: "35-64", age65plus: "65plus" } },
+  { slug: "city-age", paramKey: "cityAge", priority: 19, metricKey: "cametric", defaultMetric: "medianAge", metricSlugs: { under18: "under18", age18_34: "18-34", age35_64: "35-64", age65plus: "65plus" } },
   { slug: "poverty", paramKey: "pov", priority: 20 },
   { slug: "city-poverty", paramKey: "cityPov", priority: 21 },
   { slug: "temperature", paramKey: "temp", priority: 22, metricKey: "tmetric", defaultMetric: "tmax", metricSlugs: { tmin: "low", tavg: "avg" } },
@@ -221,7 +221,7 @@ export interface DetailRoute {
 
 /**
  * Parse a URL pathname to see if it matches a county/city detail route.
- * Pattern: {base}/county/{slug} or {base}/city/{slug}
+ * Pattern: {base}/county/{slug}/ or {base}/city/{slug}/ (also accepted without the final slash)
  * Returns null if no match.
  */
 export function parseDetailRoute(pathname: string, basePath: string): DetailRoute | null {

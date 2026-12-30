@@ -2,7 +2,7 @@
 
 > Explore and compare California counties and cities on a single interactive map: housing costs, income, education, school performance, race/ethnicity, age distribution, poverty, crime rates, population, temperature, sunshine hours, transit routes, and 3D terrain.
 
-**[Open the live map: Compare California counties and cities](https://trekhleb.dev/cali-vibe)**
+**[Open the live map: Compare California counties and cities](https://trekhleb.dev/cali-vibe/)**
 
 ![CaliVibe — Interactive California Map](./public/demo/00-preview-xl.png)
 
@@ -127,6 +127,8 @@ React, TypeScript, Vite, MapLibre GL JS, Tailwind CSS. H3 hexagonal grid for cli
 | Sunshine | [NSRDB GOES TMY](https://nsrdb.nrel.gov/) (NREL) / ERA5 | 2014–2023 |
 | County boundaries | [CA Open Data Portal](https://data.ca.gov/dataset/ca-geographic-boundaries) / US Census TIGER/Line | 2023 |
 | City boundaries | [US Census Bureau TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | 2024 |
+| Neighboring counties | [US Census Bureau County Adjacency File](https://www2.census.gov/geo/docs/reference/county_adjacency/county_adjacency2023.txt) | 2023 |
+| County of each city | [US Census Bureau Places by County](https://www2.census.gov/geo/docs/reference/codes2020/place_by_cou/st06_ca_place_by_county2020.txt) | 2020 |
 | Transit (BART, Caltrain, etc.) | GTFS feeds from each agency | 2024–2025 |
 | Elevation / 3D terrain | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | — |
 | Map tiles | [MapLibre GL JS](https://maplibre.org/) with [OpenStreetMap](https://www.openstreetmap.org/copyright) data | — |

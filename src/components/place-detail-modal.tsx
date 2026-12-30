@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import LegalModal from "@/components/legal-modal";
 import { LuChevronDown, LuChevronRight, LuExternalLink, LuColumns3, LuSearch, LuThermometer, LuSun, LuUsers, LuSiren, LuHouse, LuGraduationCap, LuTrendingDown, LuCalendarDays, LuSchool, LuMapPin, LuLandmark, LuSparkles } from "react-icons/lu";
 import HeartButton from "@/components/heart-button";
 import PlaceMiniMap from "@/components/place-mini-map";
+import PlaceLinks from "@/components/place-links";
 import { IoManOutline } from "react-icons/io5";
+import { usePlaceSwitch } from "@/hooks/use-place-switch";
 import { fetchJsonCached } from "@/utils/fetch-json";
 import type { PlaceType } from "@/utils/place-slugs";
 import { nameToSlug } from "@/utils/place-slugs";
+import { nearestPlaces, PLACE_NAMES } from "@/utils/places";
 
 // --- Metric definitions (shared with compare-modal) ---
 
@@ -133,6 +136,8 @@ const DEMOGRAPHIC_CATEGORIES: CategoryDef[] = [
 // --- Helpers ---
 
 const DESCRIPTIONS_VERSION = "v1-opus";
+
+const NEAREST_CITIES_COUNT = 10;
 
 const DATA_URLS: Record<PlaceType, string> = {
   county: `${import.meta.env.BASE_URL}data/california-county-labels.geojson`,
@@ -265,20 +270,21 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
       setDescriptions(null);
       return;
     }
+    let cancelled = false; // another place was opened before the answer arrived
     setDescLoading(true);
     setDescError(null);
     const slug = nameToSlug(placeName);
     const url = `${import.meta.env.BASE_URL}data/descriptions/${DESCRIPTIONS_VERSION}/${placeType}/${slug}.json`;
     fetchJsonCached(url)
-      .then((data) => setDescriptions(data as PlaceDescriptions))
-      .catch(() => setDescError("No AI summary available yet"))
-      .finally(() => setDescLoading(false));
+      .then((data) => { if (!cancelled) setDescriptions(data as PlaceDescriptions); })
+      .catch(() => { if (!cancelled) setDescError("No AI summary available yet"); })
+      .finally(() => { if (!cancelled) setDescLoading(false); });
+    return () => { cancelled = true; };
   }, [open, placeType, placeName]);
 
   // Place switcher state
   const [searchType, setSearchType] = useState<PlaceType>(placeType);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchNames, setSearchNames] = useState<string[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -286,31 +292,25 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
   // Sync searchType when placeType changes externally
   useEffect(() => { setSearchType(placeType); }, [placeType]);
 
-  // Load names for the selected search type
+  // Download the numbers while the visitor is searching, so that the chosen place opens at once
   useEffect(() => {
-    if (!open) return;
-    fetchJsonCached(DATA_URLS[searchType])
-      .then((geo: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-        const names: string[] = geo.features
-          .map((f: { properties: { name: string } }) => f.properties.name)
-          .filter(Boolean)
-          .sort((a: string, b: string) => a.localeCompare(b));
-        setSearchNames(names);
-      })
-      .catch(() => { });
+    if (open) fetchJsonCached(DATA_URLS[searchType]).catch(() => { });
   }, [open, searchType]);
 
   const lowerQuery = searchQuery.toLowerCase().trim();
   const filteredNames = useMemo(() => {
-    if (!lowerQuery) return searchNames;
-    return searchNames.filter((n) => n.toLowerCase().includes(lowerQuery));
-  }, [searchNames, lowerQuery]);
+    const names = PLACE_NAMES[searchType];
+    if (!lowerQuery) return names;
+    return names.filter((n) => n.toLowerCase().includes(lowerQuery));
+  }, [searchType, lowerQuery]);
 
-  const handleSearchSelect = useCallback((name: string) => {
+  const { contentRef, goToPlace } = usePlaceSwitch({ open, loading, placeType, placeName, onNavigate });
+
+  const handleSearchSelect = (name: string) => {
     setSearchQuery("");
     setShowDropdown(false);
-    onNavigate?.(searchType, name);
-  }, [searchType, onNavigate]);
+    goToPlace(searchType, name);
+  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -328,15 +328,19 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
   }, [showDropdown]);
 
   const [allFeatures, setAllFeatures] = useState<Record<string, unknown>[]>([]);
+  const [nearestCities, setNearestCities] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open || !placeName) { setProperties(null); return; }
+    let cancelled = false; // another place was opened before the data arrived
     setLoading(true);
     setError(null);
     fetchJsonCached(DATA_URLS[placeType])
       .then((geo: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (cancelled) return;
         const features = geo.features.map((f: { properties: Record<string, unknown> }) => f.properties);
         setAllFeatures(features);
+        if (placeType === "city") setNearestCities(nearestPlaces(geo.features, placeName, NEAREST_CITIES_COUNT));
         const props = features.find((p: Record<string, unknown>) => p.name === placeName);
         if (props) {
           setProperties(props as Record<string, unknown>);
@@ -344,8 +348,9 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
           setError(`${placeName} not found`);
         }
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load"))
-      .finally(() => setLoading(false));
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [open, placeType, placeName]);
 
   // Hydrate climate data
@@ -519,8 +524,8 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
       )}
 
       {/* Content */}
-      <div className="overflow-y-auto overflow-x-hidden min-h-0 flex-1">
-        {loading && <p className="text-center py-12 text-gray-500">Loading...</p>}
+      <div ref={contentRef} tabIndex={-1} role="region" aria-label={`${displayName}, California`} className="overflow-y-auto overflow-x-hidden min-h-0 flex-1 outline-none">
+        {loading && <p className="text-center py-12 text-gray-500">Loading {displayName}...</p>}
         {error && <p className="text-center py-12 text-red-600">Error: {error}</p>}
 
         {!loading && !error && hydratedProps && (
@@ -666,6 +671,10 @@ export default function PlaceDetailModal({ open, onClose, placeType, placeName, 
                 </tbody>
               </table>
             </div>
+
+            {onNavigate && (
+              <PlaceLinks placeType={placeType} placeName={placeName} nearestCities={nearestCities} onNavigate={goToPlace} />
+            )}
           </>
         )}
       </div>

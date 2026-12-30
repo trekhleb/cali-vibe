@@ -174,17 +174,17 @@ describe("Home page", () => {
 
     await user.click(screen.getByRole("button", { name: /Favorites/ }));
 
-    expect(screen.getByText("San Francisco")).toBeInTheDocument();
-    expect(screen.getByText("Los Angeles")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "San Francisco" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Los Angeles" })).toBeInTheDocument();
 
     // Click county favorite
-    await user.click(screen.getByText("San Francisco"));
+    await user.click(screen.getByRole("button", { name: "San Francisco" }));
     await user.click(screen.getByRole('button', { name: /Layers/ }));
     expect(screen.getByRole("checkbox", { name: /Counties/i })).toBeChecked();
 
     // Click city favorite
     await user.click(screen.getByRole('button', { name: /Favorites/ }));
-    await user.click(screen.getByText("Los Angeles"));
+    await user.click(screen.getByRole("button", { name: "Los Angeles" }));
     await user.click(screen.getByRole('button', { name: /Layers/ }));
     expect(screen.getByRole("checkbox", { name: /Cities/i })).toBeChecked();
 
@@ -303,8 +303,6 @@ describe("Home page", () => {
   });
 
   describe("browser history navigation", () => {
-    // In vitest, import.meta.env.BASE_URL is "/" (not "/cali-vibe/")
-    // so URLs in tests are "/housing", "/crime", "/" etc.
     const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     let pushSpy: ReturnType<typeof vi.spyOn>;
     let replaceSpy: ReturnType<typeof vi.spyOn>;
