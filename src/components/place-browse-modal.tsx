@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LegalModal from "@/components/legal-modal";
+import PlaceAnchor from "@/components/place-anchor";
 import { LuSearch, LuChevronRight, LuLandmark, LuMapPin } from "react-icons/lu";
 import { fetchJsonCached } from "@/utils/fetch-json";
 import type { PlaceType } from "@/utils/place-slugs";
+import { PLACE_NAMES } from "@/utils/places";
 
 const DATA_URLS: Record<PlaceType, string> = {
   county: `${import.meta.env.BASE_URL}data/california-county-labels.geojson`,
@@ -17,6 +19,7 @@ export interface PlaceBrowseModalProps {
   onSelectPlace: (type: PlaceType, name: string) => void;
 }
 
+/** Stays in the page while closed, so its links lead search engines from any page to every county. */
 export default function PlaceBrowseModal({
   open,
   onClose,
@@ -24,27 +27,19 @@ export default function PlaceBrowseModal({
   onTypeChange,
   onSelectPlace,
 }: PlaceBrowseModalProps) {
-  const [allNames, setAllNames] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const dataUrl = DATA_URLS[browseType];
-
+  // Download the numbers while the visitor is choosing, so that the place opens at once
   useEffect(() => {
-    if (!open) return;
-    setLoading(true);
-    fetchJsonCached(dataUrl)
-      .then((geo: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-        const names: string[] = geo.features
-          .map((f: { properties: { name: string } }) => f.properties.name)
-          .filter(Boolean)
-          .sort((a: string, b: string) => a.localeCompare(b));
-        setAllNames(names);
-      })
-      .catch(() => { })
-      .finally(() => setLoading(false));
-  }, [open, dataUrl]);
+    if (open) fetchJsonCached(DATA_URLS[browseType]).catch(() => { });
+  }, [open, browseType]);
+
+  // Each list starts at its top
+  useEffect(() => {
+    if (open && listRef.current) listRef.current.scrollTop = 0;
+  }, [open, browseType]);
 
   // Focus search on open
   useEffect(() => {
@@ -62,15 +57,10 @@ export default function PlaceBrowseModal({
 
   const lowerQuery = query.toLowerCase().trim();
   const filtered = useMemo(() => {
-    if (!lowerQuery) return allNames;
-    return allNames.filter((n) => n.toLowerCase().includes(lowerQuery));
-  }, [allNames, lowerQuery]);
-
-  const handleSelect = useCallback((name: string) => {
-    onSelectPlace(browseType, name);
-  }, [browseType, onSelectPlace]);
-
-  if (!open) return null;
+    const names = PLACE_NAMES[browseType];
+    if (!lowerQuery) return names;
+    return names.filter((n) => n.toLowerCase().includes(lowerQuery));
+  }, [browseType, lowerQuery]);
 
   const typeLabel = browseType === "county" ? "Counties" : "Cities";
 
@@ -117,29 +107,29 @@ export default function PlaceBrowseModal({
       </div>
 
       {/* Results list */}
-      <div className="overflow-auto min-h-0 flex-1">
-        {loading && <p className="text-center py-8 text-gray-500 text-sm">Loading...</p>}
-
-        {!loading && filtered.length === 0 && (
+      <div ref={listRef} className="overflow-auto min-h-0 flex-1">
+        {filtered.length === 0 && (
           <p className="text-center py-8 text-gray-400 text-sm">
-            {lowerQuery ? `No ${typeLabel.toLowerCase()} matching "${query}"` : `No ${typeLabel.toLowerCase()} found`}
+            {`No ${typeLabel.toLowerCase()} matching "${query}"`}
           </p>
         )}
 
-        {!loading && filtered.length > 0 && (
+        {filtered.length > 0 && (
           <ul className="divide-y divide-gray-100">
             {filtered.map((name) => (
               <li key={name}>
-                <button
-                  onClick={() => handleSelect(name)}
-                  className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer text-left"
+                <PlaceAnchor
+                  type={browseType}
+                  name={name}
+                  onNavigate={onSelectPlace}
+                  className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 -outline-offset-1 transition-colors cursor-pointer text-left"
                 >
                   <span>
                     {lowerQuery ? <HighlightMatch text={name} query={lowerQuery} /> : name}
-                    {browseType === "county" && <span className="text-gray-400 ml-1">County</span>}
+                    {browseType === "county" && <span className="text-gray-400"> County</span>}
                   </span>
                   <LuChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
-                </button>
+                </PlaceAnchor>
               </li>
             ))}
           </ul>

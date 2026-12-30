@@ -72,8 +72,9 @@ describe("pathToParams", () => {
 
   it("parses age metrics", () => {
     expect(pathToParams("/cali-vibe/age/under18", BASE)!.layers).toEqual({ age: true, ametric: "under18" });
-    expect(pathToParams("/cali-vibe/age/18-34", BASE)!.layers).toEqual({ age: true, ametric: "age18to34" });
+    expect(pathToParams("/cali-vibe/age/18-34", BASE)!.layers).toEqual({ age: true, ametric: "age18_34" });
     expect(pathToParams("/cali-vibe/age/65plus", BASE)!.layers).toEqual({ age: true, ametric: "age65plus" });
+    expect(pathToParams("/cali-vibe/city-age/35-64", BASE)!.layers).toEqual({ cityAge: true, cametric: "age35_64" });
   });
 
   it("parses school points metrics", () => {

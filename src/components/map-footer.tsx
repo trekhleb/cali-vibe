@@ -170,14 +170,14 @@ export default function MapFooter({ overlayOffset = 0, initialModal = null, onMo
             <br />
             <a href="https://data.ca.gov/dataset/ca-geographic-boundaries" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline hover:text-blue-800">California Open Data Portal</a>
             <br />
-            <span className="text-gray-500">US Census Bureau TIGER/Line, 2023.</span>
+            <span className="text-gray-500">US Census Bureau TIGER/Line, 2023. Neighboring counties: County Adjacency File, 2023.</span>
           </li>
           <li>
             <strong>City Boundaries</strong>
             <br />
             <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline hover:text-blue-800">US Census Bureau</a>
             <br />
-            <span className="text-gray-500">TIGER/Line Places, 2024. 697 places (482 cities + 215 CDPs).</span>
+            <span className="text-gray-500">TIGER/Line Places, 2024. 697 places (482 cities + 215 CDPs). County of each place: Places by County, 2020.</span>
           </li>
           <li>
             <strong>Temperature Data</strong>

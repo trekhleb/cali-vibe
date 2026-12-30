@@ -22,6 +22,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "jsdom",
+    env: { BASE_URL: "/cali-vibe/" }, // the same base as above; Vitest would use "/"
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {

@@ -31,6 +31,8 @@ import PlaceBrowseModal from "@/components/place-browse-modal";
 import type { PlaceType } from "@/utils/place-slugs";
 import { nameToSlug, slugToName, detailPath } from "@/utils/place-slugs";
 import { parseDetailRoute } from "@/utils/route-catalog";
+import { pagePath, SITE_ORIGIN } from "@/utils/page-path.mjs";
+import { PLACE_NAMES } from "@/utils/places";
 import { POPULATION_LABELS, type PopulationMetric } from "@/components/map/layers/county-population-layer";
 import { HOUSING_LABELS, type HousingMetric } from "@/components/map/layers/county-housing-layer";
 import { EDUCATION_LABELS, type EducationMetric } from "@/components/map/layers/county-education-layer";
@@ -182,27 +184,12 @@ const DEFAULTS = {
   browseType: null as PlaceType | null,
 };
 
-// County/city name lists for slug resolution (loaded lazily)
-let _countyNamesCache: string[] | null = null;
-let _cityNamesCache: string[] | null = null;
-
-async function loadPlaceNames(type: PlaceType): Promise<string[]> {
-  const cache = type === "county" ? _countyNamesCache : _cityNamesCache;
-  if (cache) return cache;
-  const url = `${import.meta.env.BASE_URL}data/california-${type === "county" ? "county" : "city"}-labels.geojson`;
-  const res = await fetch(url);
-  const geo = await res.json();
-  const names: string[] = geo.features.map((f: { properties: { name: string } }) => f.properties.name).filter(Boolean);
-  if (type === "county") _countyNamesCache = names;
-  else _cityNamesCache = names;
-  return names;
-}
-
 function readParams() {
   const p = new URLSearchParams(window.location.search);
 
   // Check for detail route first: /county/{slug} or /city/{slug}
   const detailRoute = parseDetailRoute(window.location.pathname, import.meta.env.BASE_URL);
+  const detailName = detailRoute && slugToName(detailRoute.slug, PLACE_NAMES[detailRoute.type]);
 
   const pathResult = detailRoute ? null : pathToParams(window.location.pathname, import.meta.env.BASE_URL);
 
@@ -348,8 +335,10 @@ function readParams() {
     ccrime: bool("ccrime", DEFAULTS.ccrime),
     about: bool("about", DEFAULTS.about),
     detailTab: str("dtab", DEFAULTS.detailTab, ["summary"] as const),
-    detailType: detailRoute?.type ?? null,
-    detailSlug: detailRoute?.slug ?? null,
+    detailType: detailRoute && detailName ? detailRoute.type : null,
+    detailName,
+    // /temperature/ shows the default view, but is a page of its own in the sitemap
+    isTemperaturePage: window.location.pathname.replace(/\/?$/, "/") === pagePath(import.meta.env.BASE_URL, "temperature"),
     browseType: null as PlaceType | null,
   };
 }
@@ -496,21 +485,11 @@ export default function Home() {
   const [compareCrimeAbsolute, setCompareCrimeAbsolute] = useState(init.ccrime);
   const [showAbout, setShowAbout] = useState(init.about);
   const [detailType, setDetailType] = useState<PlaceType | null>(init.detailType);
-  const [detailName, setDetailName] = useState<string | null>(null);
+  const [detailName, setDetailName] = useState<string | null>(init.detailName);
   const [detailTab, setDetailTab] = useState<"summary">(init.detailTab);
+  const [isTemperaturePage, setIsTemperaturePage] = useState(init.isTemperaturePage);
   const [browseType, setBrowseType] = useState<PlaceType | null>(init.browseType);
   const isMobile = useIsMobile();
-
-  // Resolve detail slug → name on initial load
-  useEffect(() => {
-    if (!init.detailType || !init.detailSlug) return;
-    loadPlaceNames(init.detailType).then((names) => {
-      isFirstRender.current = true; // still part of initial load
-      const name = slugToName(init.detailSlug!, names);
-      if (name) setDetailName(name);
-      else { setDetailType(null); setDetailName(null); }
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tempHexUrl = `${import.meta.env.BASE_URL}data/california-temperature-h3-res${tempResolution}.geojson`;
   const sunshineHexUrl = `${import.meta.env.BASE_URL}data/california-sunshine-${sunshineDataSource}-h3-res${sunshineResolution}.geojson`;
@@ -591,19 +570,9 @@ export default function Home() {
       setCompareCrimeAbsolute(s.ccrime);
       setShowAbout(s.about);
       setDetailTab(s.detailTab);
-      // Detail route
-      if (s.detailType && s.detailSlug) {
-        setDetailType(s.detailType);
-        loadPlaceNames(s.detailType).then((names) => {
-          isPopState.current = true; // still restoring from popstate
-          const name = slugToName(s.detailSlug!, names);
-          if (name) setDetailName(name);
-          else { setDetailType(null); setDetailName(null); }
-        });
-      } else {
-        setDetailType(null);
-        setDetailName(null);
-      }
+      setDetailType(s.detailType);
+      setDetailName(s.detailName);
+      setIsTemperaturePage(s.isTemperaturePage);
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
@@ -611,8 +580,6 @@ export default function Home() {
 
   // Sync state to URL (path-based for layers, query params for display prefs)
   useEffect(() => {
-    const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
-
     // Layer state → path segment
     const layerState: Record<string, any> = {
       terrain3d,
@@ -645,7 +612,7 @@ export default function Home() {
     let { path, transitInPath } = paramsToPath(layerState, transitSystems as string[]);
 
     // Default state (only temp on with default metric) maps to root URL
-    if (path === "temperature") {
+    if (path === "temperature" && !isTemperaturePage) {
       path = "";
       transitInPath = false;
     }
@@ -715,9 +682,10 @@ export default function Home() {
     const qs = p.toString();
     // When a detail page is open, the URL reflects the detail route
     const isDetail = detailType && detailName;
-    const pathname = isDetail
-      ? `${basePath}/${detailPath(detailType!, detailName!)}`
-      : path ? `${basePath}/${path}` : `${basePath}/`;
+    const pathname = pagePath(
+      import.meta.env.BASE_URL,
+      isDetail ? detailPath(detailType!, detailName!) : path,
+    );
     const url = qs ? `${pathname}?${qs}` : pathname;
 
     // First render / popstate: replace (don't create duplicate or break Forward).
@@ -732,7 +700,7 @@ export default function Home() {
     prevUrlRef.current = url;
 
     // Update canonical URL
-    const canonical = `https://trekhleb.dev${pathname}`;
+    const canonical = SITE_ORIGIN + pathname;
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", canonical);
 
     // Update Document Meta Info
@@ -762,7 +730,7 @@ export default function Home() {
         updateMeta(defaultTitle, defaultDesc);
       }
     }
-  }, [terrain3d, showCounties, countyDisplayMode, showPopulation, populationMetric, showCityPopulation, cityPopulationMetric, showCities, cityDisplayMode, showCrime, crimeType, showHousing, housingMetric, showIncome, showEducation, educationMetric, showCityEducation, cityEducationMetric, showRace, raceMetric, showCityRace, cityRaceMetric, showAge, ageMetric, showCityAge, cityAgeMetric, showPoverty, showCityPoverty, showSchools, schoolMetric, showCitySchools, citySchoolMetric, showSchoolPoints, schoolPointColor, schoolLevelFilter, showCityHousing, cityHousingMetric, showCityIncome, showCityCrime, cityCrimeType, showTemperature, tempMetric, tempMonth, tempUnit, tempResolution, showSunshine, sunshineMonth, sunshineResolution, sunshineDataSource, showTransit, transitSystems, mapStyleId, showRelief, showPeaks, peakUnit, activeTab, isDrawerOpen, compareType, compareNames, compareSortConfig, compareTempMonth, compareTempUnit, compareSunMonth, compareSunSource, compareCrimeAbsolute, showAbout, detailType, detailName, detailTab]);
+  }, [terrain3d, showCounties, countyDisplayMode, showPopulation, populationMetric, showCityPopulation, cityPopulationMetric, showCities, cityDisplayMode, showCrime, crimeType, showHousing, housingMetric, showIncome, showEducation, educationMetric, showCityEducation, cityEducationMetric, showRace, raceMetric, showCityRace, cityRaceMetric, showAge, ageMetric, showCityAge, cityAgeMetric, showPoverty, showCityPoverty, showSchools, schoolMetric, showCitySchools, citySchoolMetric, showSchoolPoints, schoolPointColor, schoolLevelFilter, showCityHousing, cityHousingMetric, showCityIncome, showCityCrime, cityCrimeType, showTemperature, tempMetric, tempMonth, tempUnit, tempResolution, showSunshine, sunshineMonth, sunshineResolution, sunshineDataSource, showTransit, transitSystems, mapStyleId, showRelief, showPeaks, peakUnit, activeTab, isDrawerOpen, compareType, compareNames, compareSortConfig, compareTempMonth, compareTempUnit, compareSunMonth, compareSunSource, compareCrimeAbsolute, showAbout, detailType, detailName, detailTab, isTemperaturePage]);
 
   const { favorites, favoriteCounties, favoriteCities, favoriteCountySet, favoriteCitySet, toggleFavorite, reorderFavorites } = useFavorites();
 
@@ -1032,6 +1000,7 @@ export default function Home() {
     setSelectedAgeCityName(null);
     setDetailType(null);
     setDetailName(null);
+    setIsTemperaturePage(false);
     setBrowseType(null);
   }, []);
 

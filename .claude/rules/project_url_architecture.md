@@ -19,13 +19,14 @@ The app currently uses query parameters for all state (`?schools=1&temp=0`). Mig
 
 **Layer views (multi-segment, Option B):**
 ```
-/cali-vibe/schools
-/cali-vibe/housing/rent
-/cali-vibe/housing+crime
-/cali-vibe/schools/math+temp
-/cali-vibe/counties+housing+transit
+/cali-vibe/schools/
+/cali-vibe/housing/rent/
+/cali-vibe/housing+crime/
+/cali-vibe/schools/math+temp/
+/cali-vibe/counties+housing+transit/
 ```
 
+- Every address ends with a slash: GitHub Pages answers a pre-generated `{path}/` with 200 and redirects `{path}` to it (301). Sitemap, canonical, `og:url`, JSON-LD, address bar and internal links must all use this form, so build addresses only with `pagePath()` from `src/utils/page-path.mjs`
 - Multi-layer combos use `+` separator
 - Canonical ordering defined by fixed layer priority (never `/crime+housing`, always `/housing+crime`)
 - Metrics slot after their layer: `/housing/rent+crime/robbery`
@@ -38,12 +39,12 @@ counties, cities, pop, cityPop, housing, cityHousing, income, cityIncome, crime,
 ### Future: County & City pages
 
 ```
-/cali-vibe/county/san-francisco
-/cali-vibe/county/alameda
-/cali-vibe/city/san-jose
-/cali-vibe/city/oakland
-/cali-vibe/compare/counties/san-francisco,alameda
-/cali-vibe/compare/cities/san-jose,oakland
+/cali-vibe/county/san-francisco/
+/cali-vibe/county/alameda/
+/cali-vibe/city/san-jose/
+/cali-vibe/city/oakland/
+/cali-vibe/compare/counties/san-francisco,alameda/
+/cali-vibe/compare/cities/san-jose,oakland/
 ```
 
 **Dual rendering mode:**

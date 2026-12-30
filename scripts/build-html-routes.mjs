@@ -12,11 +12,12 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { detailPath, pagePath, SITE_ORIGIN } from "../src/utils/page-path.mjs";
 
 const DIST = "dist";
 
 export const BASE = "/cali-vibe";
-export const ORIGIN = "https://trekhleb.dev";
+export const ORIGIN = SITE_ORIGIN;
 
 // ── SEO metadata per route slug ──────────────────────────────────────
 
@@ -37,7 +38,7 @@ export function replaceTag(html, regex, replacement) {
  */
 export function generateHtml(template, route, origin = ORIGIN, base = BASE) {
   const fullTitle = `${route.title} | CaliVibe`;
-  const canonicalUrl = `${origin}${base}/${route.slug}`;
+  const canonicalUrl = origin + pagePath(base, route.slug);
 
   let html = template;
 
@@ -109,11 +110,11 @@ export function generateHtml(template, route, origin = ORIGIN, base = BASE) {
 export function buildSitemapXml(routes, origin = ORIGIN, base = BASE) {
   const sitemapEntries = [
     // Root
-    `  <url>\n    <loc>${origin}${base}/</loc>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+    `  <url>\n    <loc>${origin}${pagePath(base, "")}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
     // All routes
     ...routes.map(
       (r) =>
-        `  <url>\n    <loc>${origin}${base}/${r.slug}</loc>\n    <changefreq>${r.freq}</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`,
+        `  <url>\n    <loc>${origin}${pagePath(base, r.slug)}</loc>\n    <changefreq>${r.freq}</changefreq>\n    <priority>${r.priority}</priority>\n  </url>`,
     ),
   ];
 
@@ -130,16 +131,11 @@ ${sitemapEntries.join("\n\n")}
 
 // ── Place (county/city) detail route helpers ─────────────────────────
 
-function nameToSlug(name) {
-  return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-}
-
 function buildPlaceRoutes(type, names) {
   return names.map((name) => {
-    const slug = `${type}/${nameToSlug(name)}`;
     const displayName = type === "county" ? `${name} County` : name;
     return {
-      slug,
+      slug: detailPath(type, name),
       title: `${displayName}, California — Demographics, Housing, Crime & More`,
       desc: `Explore ${displayName} demographics, housing costs, crime rates, education, schools, and more on the interactive CaliVibe California map.`,
       priority: type === "county" ? 0.6 : 0.5,
@@ -151,6 +147,13 @@ function buildPlaceRoutes(type, names) {
 function loadPlaceNames(geojsonPath) {
   const geo = JSON.parse(readFileSync(geojsonPath, "utf-8"));
   return geo.features.map((f) => f.properties.name).filter(Boolean).sort();
+}
+
+/** The routes of all counties and cities in the map data. */
+export function loadPlaceRoutes(dataDir) {
+  return ["county", "city"].flatMap((type) =>
+    buildPlaceRoutes(type, loadPlaceNames(join(dataDir, `california-${type}-labels.geojson`))),
+  );
 }
 
 // ── Main (only runs when executed directly) ──────────────────────────
@@ -170,13 +173,7 @@ if (process.argv[1] === __filename) {
   }
 
   // County/city detail routes (from GeoJSON data)
-  const dataDir = join(DIST, "data");
-  const countyNames = loadPlaceNames(join(dataDir, "california-county-labels.geojson"));
-  const cityNames = loadPlaceNames(join(dataDir, "california-city-labels.geojson"));
-  const placeRoutes = [
-    ...buildPlaceRoutes("county", countyNames),
-    ...buildPlaceRoutes("city", cityNames),
-  ];
+  const placeRoutes = loadPlaceRoutes(join(DIST, "data"));
 
   for (const route of placeRoutes) {
     const html = generateHtml(template, route);

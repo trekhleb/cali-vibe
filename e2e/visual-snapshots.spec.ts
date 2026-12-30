@@ -735,7 +735,7 @@ test.describe("Desktop - favorites & selection", () => {
     await waitForApp(page, `${MAP_2D}&tab=favorites`);
     await page.getByRole("button", { name: "Los Angeles" }).click();
     await page.waitForTimeout(MAP_SETTLE);
-    await expect(page.locator("text=Los Angeles County")).toBeVisible();
+    await expect(page.locator("text=Los Angeles County").filter({ visible: true })).toBeVisible();
     await assertScreenshot(page, "selected-county.png");
   });
 

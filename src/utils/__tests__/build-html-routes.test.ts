@@ -4,6 +4,7 @@ import {
   BASE,
   ORIGIN,
   generateHtml,
+  loadPlaceRoutes,
   replaceTag,
   buildSitemapXml,
 } from "../../../scripts/build-html-routes.mjs";
@@ -12,6 +13,8 @@ import {
   LAYERS,
   TRANSIT_SYSTEM_SLUGS,
 } from "../route-catalog";
+import { detailUrl } from "../place-slugs";
+import { PLACE_NAMES } from "../places";
 
 const BASE_PATH = `${BASE}/`;
 
@@ -147,7 +150,7 @@ describe("generateHtml", () => {
 
   it("replaces og:url with canonical URL", () => {
     const html = generateHtml(TEMPLATE, route);
-    expect(html).toContain(`og:url" content="https://trekhleb.dev/cali-vibe/housing/rent"`);
+    expect(html).toContain(`og:url" content="https://trekhleb.dev/cali-vibe/housing/rent/"`);
   });
 
   it("replaces og:title", () => {
@@ -172,12 +175,12 @@ describe("generateHtml", () => {
 
   it("replaces canonical link", () => {
     const html = generateHtml(TEMPLATE, route);
-    expect(html).toContain(`href="https://trekhleb.dev/cali-vibe/housing/rent"`);
+    expect(html).toContain(`href="https://trekhleb.dev/cali-vibe/housing/rent/"`);
   });
 
   it("replaces JSON-LD url", () => {
     const html = generateHtml(TEMPLATE, route);
-    expect(html).toContain(`"url": "https://trekhleb.dev/cali-vibe/housing/rent"`);
+    expect(html).toContain(`"url": "https://trekhleb.dev/cali-vibe/housing/rent/"`);
   });
 
   it("preserves non-meta HTML structure", () => {
@@ -188,8 +191,8 @@ describe("generateHtml", () => {
 
   it("uses custom origin and base when provided", () => {
     const html = generateHtml(TEMPLATE, route, "https://example.com", "/app");
-    expect(html).toContain(`href="https://example.com/app/housing/rent"`);
-    expect(html).toContain(`"url": "https://example.com/app/housing/rent"`);
+    expect(html).toContain(`href="https://example.com/app/housing/rent/"`);
+    expect(html).toContain(`"url": "https://example.com/app/housing/rent/"`);
   });
 
   it("handles route with em-dash in description", () => {
@@ -202,6 +205,30 @@ describe("generateHtml", () => {
     };
     const html = generateHtml(TEMPLATE, dashRoute);
     expect(html).toContain("Crime rate map — total");
+  });
+});
+
+// ── One address per page ─────────────────────────────────────────────
+
+describe("page addresses", () => {
+  const routes = [...ROUTES, ...loadPlaceRoutes("public/data")];
+  const [home, ...addresses] = [...buildSitemapXml(routes).matchAll(/<loc>(.+)<\/loc>/g)].map((m) => m[1]);
+
+  it("each page's HTML names exactly its sitemap address, ending with a slash", () => {
+    expect(home).toBe(`${ORIGIN}${BASE}/`);
+    expect(addresses).toEqual(routes.map((route) => `${ORIGIN}${BASE}/${route.slug}/`));
+
+    routes.forEach((route, i) => {
+      const html = generateHtml(TEMPLATE, route);
+      expect(html).toContain(`rel="canonical" href="${addresses[i]}"`);
+      expect(html).toContain(`og:url" content="${addresses[i]}"`);
+      expect(html).toContain(`"url": "${addresses[i]}"`);
+    });
+  });
+
+  it("the sitemap lists every county and city at the address the app uses", () => {
+    const usedByApp = (["county", "city"] as const).flatMap((type) => PLACE_NAMES[type].map((name) => ORIGIN + detailUrl(type, name)));
+    expect(addresses.slice(ROUTES.length).sort()).toEqual(usedByApp.sort());
   });
 });
 
@@ -243,8 +270,8 @@ describe("buildSitemapXml", () => {
 
   it("includes all route URLs", () => {
     const xml = buildSitemapXml(testRoutes);
-    expect(xml).toContain(`<loc>https://trekhleb.dev/cali-vibe/housing</loc>`);
-    expect(xml).toContain(`<loc>https://trekhleb.dev/cali-vibe/transit/bart</loc>`);
+    expect(xml).toContain(`<loc>https://trekhleb.dev/cali-vibe/housing/</loc>`);
+    expect(xml).toContain(`<loc>https://trekhleb.dev/cali-vibe/transit/bart/</loc>`);
   });
 
   it("includes correct changefreq per route", () => {
@@ -268,7 +295,7 @@ describe("buildSitemapXml", () => {
   it("uses custom origin and base", () => {
     const xml = buildSitemapXml(testRoutes, "https://example.com", "/app");
     expect(xml).toContain(`<loc>https://example.com/app/</loc>`);
-    expect(xml).toContain(`<loc>https://example.com/app/housing</loc>`);
+    expect(xml).toContain(`<loc>https://example.com/app/housing/</loc>`);
   });
 
   it("produces valid sitemap for full ROUTES array", () => {
@@ -277,7 +304,7 @@ describe("buildSitemapXml", () => {
     expect(urlCount).toBe(ROUTES.length + 1);
     // Every route slug appears as a <loc>
     for (const route of ROUTES) {
-      expect(xml).toContain(`<loc>${ORIGIN}${BASE}/${route.slug}</loc>`);
+      expect(xml).toContain(`<loc>${ORIGIN}${BASE}/${route.slug}/</loc>`);
     }
   });
 });
